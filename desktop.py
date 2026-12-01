@@ -1,5 +1,6 @@
 """Desktop capture, EyeCharts keyboard controls, and spoken prompts."""
 import ctypes
+import os
 import platform
 import shutil
 import subprocess
@@ -121,13 +122,26 @@ class EyeChartsDesktop:
             powershell = shutil.which("powershell.exe")
             if not powershell:
                 raise ChartError("Windows PowerShell is required for spoken prompts.")
-            text = message.replace("'", "''")
             command = [
                 powershell, "-NoProfile", "-NonInteractive", "-Command",
+                "$ErrorActionPreference = 'Stop'; "
                 "Add-Type -AssemblyName System.Speech; "
                 "$speaker = New-Object System.Speech.Synthesis.SpeechSynthesizer; "
-                f"$speaker.Speak('{text}')",
+                "$speaker.Speak($env:EYECHARTS_SPEECH_PROMPT)",
             ]
-            options = {"creationflags": subprocess.CREATE_NO_WINDOW}
+            # pass the prompt as text so PowerShell doesn't try to parse its curly quotes
+            options = {
+                "creationflags": subprocess.CREATE_NO_WINDOW,
+                "env": {**os.environ, "EYECHARTS_SPEECH_PROMPT": message},
+                "capture_output": True,
+                "text": True,
+                "errors": "replace",
+            }
         # wait for the cue to finish so the mic doesn't pick up the app's own voice
-        subprocess.run(command, check=True, timeout=30, **options)
+        try:
+            subprocess.run(command, check=True, timeout=30, **options)
+        except subprocess.CalledProcessError as error:
+            if self.system != "Windows":
+                raise
+            detail = (error.stderr or "").strip() or f"PowerShell exited with code {error.returncode}."
+            raise RuntimeError(f"Windows could not play the spoken prompt. {detail}") from error
