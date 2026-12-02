@@ -99,8 +99,7 @@ class VisionTest:
             started = time.monotonic()
             if attempt:
                 message = (
-                    "We couldn’t quite get that, please repeat by giving one answer for each of the five symbols, "
-                    "from left to right. Say skip for any you can’t tell. Speak now."
+                    "We couldn’t quite get that - please repeat by giving one answer for each of the five symbols from left to right and say skip for any you can’t tell - speak now."
                 )
             else:
                 message = prompt
